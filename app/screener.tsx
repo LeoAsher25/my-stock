@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import { DEFAULTS, screen, type Filters, type ScreenedStock } from "../lib/screen";
 import type { Notes, ScreenerData } from "../lib/data";
 import Financials from "./financials";
-import { InfoTip, NumberField, SelectField, Pagination } from "./components";
+import { InfoTip, NumberField, SelectField, SearchField, GuideDialog, Pagination } from "./components";
 
 const num = (x: number | null | undefined, d = 0) =>
   x === null || x === undefined ? "—" : x.toLocaleString("vi-VN", { maximumFractionDigits: d });
@@ -141,6 +141,7 @@ export default function Screener({ data, notes }: { data: ScreenerData; notes: N
   const [status, setStatus] = useState<Status>("idle");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [search, setSearch] = useState("");
 
   async function refresh() {
     setStatus("loading");
@@ -172,9 +173,11 @@ export default function Screener({ data, notes }: { data: ScreenerData; notes: N
   const maxYears = data.divYears.length;
 
   const [key, dir] = sort;
+  const q = search.trim().toLowerCase();
   const allRows: ScreenedStock[] = applied
     ? screen(stocks, applied)
         .map((r) => ({ ...r, note: notes.stocks[r.code] }))
+        .filter((r) => !q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
         .sort((a, b) => {
           const x = key === "warn" ? a.warn.length : (a as Record<string, unknown>)[key];
           const y = key === "warn" ? b.warn.length : (b as Record<string, unknown>)[key];
@@ -199,7 +202,33 @@ export default function Screener({ data, notes }: { data: ScreenerData; notes: N
 
   return (
     <main>
-      <h1>my-stock</h1>
+      <div className="title-row">
+        <h1>my-stock</h1>
+        <GuideDialog label="Giải thích tiêu chí" title="Tiêu chí đánh giá cổ phiếu cổ tức">
+          <p>
+            Công cụ này lọc theo <b>cổ tức tiền mặt</b> ổn định nhiều năm, không phải điểm số toàn diện về doanh nghiệp. Một mã không lọt danh sách
+            (ví dụ do GTGD thấp, hoặc Yield TB dưới ngưỡng bạn đặt) không có nghĩa là mã xấu — chỉ là không khớp các ngưỡng đang chọn. Hãy hạ bớt
+            ngưỡng filter hoặc dùng ô Tìm kiếm để xem trực tiếp một mã cụ thể.
+          </p>
+          <h3>Các tiêu chí đang dùng</h3>
+          <ul>
+            <li><b>Yield TB:</b> trung bình cộng cổ tức tiền mặt/cp trong N năm ÷ giá hiện tại. Ổn định hơn, nhưng có thể che năm gần nhất tốt/xấu bất thường.</li>
+            <li><b>Yield năm gần nhất:</b> chỉ cổ tức năm gần nhất ÷ giá hiện tại — bổ sung góc nhìn thời điểm hiện tại, dễ bị 1 năm đột biến làm lệch.</li>
+            <li><b>Chi trả/LN:</b> tỷ lệ cổ tức tiền mặt đã chi so với lợi nhuận sau thuế. Trên 100% là trả vượt khả năng.</li>
+            <li><b>ROE TB:</b> hiệu quả sinh lời trên vốn chủ sở hữu, trung bình N năm.</li>
+            <li><b>Nợ vay/VCSH:</b> đòn bẩy tài chính, bỏ qua với nhóm Tài chính (Ngân hàng, Bảo hiểm, Dịch vụ tài chính) vì đặc thù ngành.</li>
+            <li><b>Dòng tiền/cổ tức:</b> dòng tiền tự do ước tính có đủ trả cổ tức đã chi hay không.</li>
+            <li><b>GTGD (tỷ/ngày):</b> thanh khoản — giá trị giao dịch bình quân mỗi ngày.</li>
+          </ul>
+          <h3>Vì sao mentor gợi ý một mã mà không thấy ở đây?</h3>
+          <p>
+            Thường do mã đó không đạt một trong các ngưỡng mặc định (hay gặp nhất: Yield TB &lt; 10%/năm, hoặc GTGD &lt; 0,5 tỷ/ngày — tức thanh
+            khoản thấp). Hạ các ngưỡng tương ứng trong form lọc, hoặc gõ mã vào ô Tìm kiếm sau khi bấm Tìm với bộ lọc rộng hơn, để kiểm tra số liệu
+            thực tế của mã đó.
+          </p>
+          <p className="sub">Đây là công cụ tham khảo, không phải khuyến nghị đầu tư. Luôn đối chiếu báo cáo tài chính gốc trước khi quyết định.</p>
+        </GuideDialog>
+      </div>
       <p className="sub">
         Lọc cổ phiếu giữ lâu ăn cổ tức tiền mặt · {data.stocks.length} mã · giá ngày {live?.date ?? data.priceDate} · cổ tức{" "}
         {data.divYears[0]}–{data.divYears.at(-1)} · BCTC đến năm {data.fsYears.at(-1)}
@@ -282,6 +311,13 @@ export default function Screener({ data, notes }: { data: ScreenerData; notes: N
       {applied && (
         <>
           <div className="bar">
+            <SearchField
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
             <span>{allRows.length} mã đạt</span>
             {allRows.length > 0 && <button onClick={() => exportCsv(allRows)}>Xuất CSV</button>}
           </div>

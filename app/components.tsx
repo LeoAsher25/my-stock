@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 /** Small "i" icon that shows `text` in a tooltip on hover/focus. */
 export function InfoTip({ text }: { text?: string }) {
@@ -63,6 +63,44 @@ export function SelectField({
     <Field label={label} tip={tip}>
       <select value={value} onChange={onChange}>{children}</select>
     </Field>
+  );
+}
+
+export function SearchField({
+  value,
+  onChange,
+  placeholder = "Tìm theo mã hoặc tên công ty…",
+}: {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder?: string;
+}) {
+  return (
+    <label className="search">
+      <span className="field-label">Tìm kiếm</span>
+      <input type="search" value={value} onChange={onChange} placeholder={placeholder} />
+    </label>
+  );
+}
+
+/** Button that opens a native <dialog> modal, e.g. a guide explaining the screening criteria. */
+export function GuideDialog({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className="guide-btn" onClick={() => ref.current?.showModal()} title={label}>
+        📖 {label}
+      </button>
+      <dialog ref={ref} className="guide-dialog" onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+        <div className="guide-dialog-content">
+          <div className="guide-dialog-head">
+            <h2>{title}</h2>
+            <button type="button" onClick={() => ref.current?.close()} aria-label="Đóng">✕</button>
+          </div>
+          {children}
+        </div>
+      </dialog>
+    </>
   );
 }
 
